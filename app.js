@@ -42,7 +42,8 @@ function parseWords(text,name){
   return {grammar:d.grammar&&d.groups?{groups:d.groups,points:d.grammar}:null,words:arr.map(w=>({id:w.id||hid(nkey(w.vi||w.front)),vi:w.vi||w.front,en:w.en||w.back,ex:w.ex||w.example||w.hint||'',s:w.s||boxSec(w.srs&&w.srs.box),sent:w.sent&&w.sent.vi&&w.sent.blank?w.sent:undefined})).filter(w=>w.vi&&w.en)}}
 function mergeWords(words){const now=Date.now();if(!S)S=blank();const byKey={};for(const id in S.cards)byKey[nkey(S.cards[id].vi)]=id;let added=0,updated=0;
   words.forEach(w=>{const id=S.cards[w.id]?w.id:byKey[nkey(w.vi)];
-    if(id){const c=S.cards[id];let ch=false;if(w.sent&&JSON.stringify(c.sent)!==JSON.stringify(w.sent)){c.sent=w.sent;ch=true}if(!c.ex&&w.ex){c.ex=w.ex;ch=true}if(ch)updated++;return}
+    // A renamed word still matches by id. Don't pull the file's old sentence back over the edit, or fill-in-the-blank would look for the previous spelling.
+    if(id){const c=S.cards[id];let ch=false;if(nkey(c.vi)===nkey(w.vi)&&w.sent&&JSON.stringify(c.sent)!==JSON.stringify(w.sent)){c.sent=w.sent;ch=true}if(!c.ex&&w.ex){c.ex=w.ex;ch=true}if(ch)updated++;return}
     added++;S.cards[w.id]={id:w.id,vi:w.vi,en:w.en,ex:w.ex,s:w.s,lv:w.s==='practiced'?1:0,due:w.s==='learned'?dueInDays(now,14):now,seen:0,ok:0,miss:0};if(w.sent)S.cards[w.id].sent=w.sent;byKey[nkey(w.vi)]=w.id});
   saveNow();return {added,updated}}
 function importText(text,name){const r=parseWords(text,name);
@@ -121,10 +122,42 @@ function wordSchedule(c){const stage=c.s==='learned'?'Learned':c.s==='practiced'
 function renderWords(){document.querySelectorAll('#wtabs button').forEach(b=>b.classList.toggle('on',b.dataset.s===tab));
   const q=$('q').value.trim().toLowerCase(),f=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
   const list=cards().filter(c=>c.s===tab&&(!q||f(c.vi.toLowerCase()).includes(f(q))||c.en.toLowerCase().includes(q)));
-  $('wlist').innerHTML=(list.length?`<p class="muted">${list.length} words</p>`:`<div class="empty"><span class="e">${q?'🔍':EMO[tab]}</span><b>${q?'Không thấy từ nào!':'Nothing here yet!'}</b><br>${q?'Try another search ✨':'Practice a bit and words will bloom here 🌸'}</div>`)+list.slice(0,shown).map(c=>`<div class="row"><div><b>${esc(c.vi)}</b><small>${esc(c.en)}</small><small>${esc(wordSchedule(c))}</small></div><button class="say" style="position:static" data-say="${esc(c.vi)}">🔊</button><select data-id="${c.id}">${Object.keys(NAMES).map(k=>`<option value="${k}"${k===c.s?' selected':''}>${k==='learn'?'To learn':k[0].toUpperCase()+k.slice(1)}</option>`).join('')}</select></div>`).join('');
+  const row=c=>{const id=cardKey(c);return `<div class="row"><div><b>${esc(c.vi)}</b><small>${esc(c.en)}</small><small>${esc(wordSchedule(c))}</small><button type="button" class="editbtn" data-edit="${esc(id)}" aria-label="Edit">Edit</button></div><button type="button" class="say" style="position:static" data-say="${esc(c.vi)}" aria-label="Listen">🔊</button><select data-id="${esc(id)}">${Object.keys(NAMES).map(k=>`<option value="${k}"${k===c.s?' selected':''}>${k==='learn'?'To learn':k[0].toUpperCase()+k.slice(1)}</option>`).join('')}</select></div>`};
+  $('wlist').innerHTML=(list.length?`<p class="muted">${list.length} words</p>`:`<div class="empty"><span class="e">${q?'🔍':EMO[tab]}</span><b>${q?'Không thấy từ nào!':'Nothing here yet!'}</b><br>${q?'Try another search ✨':'Practice a bit and words will bloom here 🌸'}</div>`)+list.slice(0,shown).map(row).join('');
   $('more').style.display=list.length>shown?'':'none';
   $('wlist').querySelectorAll('select').forEach(s=>s.onchange=()=>{move(s.dataset.id,s.value);toast('Moved ✓');renderWords()});
-  $('wlist').querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>speak(b.dataset.say))}
+  $('wlist').querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>speak(b.dataset.say));
+  $('wlist').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEdit(b.dataset.edit))}
+// Progress lives on the card object under a stable id. Editing spelling or meaning must not rekey the card or rebuild SRS fields.
+let editing=null;
+function cardKey(c){if(c&&c.id&&S.cards[c.id]===c)return c.id;for(const k in S.cards)if(S.cards[k]===c)return k;return c&&c.id}
+const replaceOnce=(hay,needle,next)=>{const i=hay.indexOf(needle);return i<0?hay:hay.slice(0,i)+next+hay.slice(i+needle.length)};
+function openEdit(id){const c=S.cards[id];if(!c)return;
+  editing={id,vi:c.vi,blank:c.sent&&c.sent.blank||'',svi:c.sent&&c.sent.vi||'',sync:!!(c.sent&&c.sent.blank&&nkey(c.sent.blank)===nkey(c.vi))};
+  $('evi').value=c.vi;$('een').value=c.en||'';$('eex').value=c.ex||'';
+  $('esvi').value=editing.svi;$('esblank').value=editing.blank;$('esen').value=c.sent&&c.sent.en||'';
+  $('esentBox').open=!!c.sent;$('editErr').textContent='';$('editKeep').textContent=wordSchedule(c)+' · progress stays with this word';
+  $('editSheet').dataset.editing=id;$('editSheet').hidden=false;document.body.classList.add('editing');
+  setTimeout(()=>{try{$('evi').focus()}catch(e){}},50)}
+function closeEdit(){editing=null;$('editSheet').hidden=true;document.body.classList.remove('editing')}
+function syncEditVi(){if(!editing||!editing.sync||!editing.blank)return;const nv=$('evi').value,sent=replaceOnce(editing.svi,editing.blank,nv);if(nv&&!sent.includes(nv))return;$('esblank').value=nv;$('esvi').value=sent}
+function saveEdit(){if(!editing)return;const c=S.cards[editing.id];if(!c)return closeEdit();
+  const vi=$('evi').value.trim(),en=$('een').value.trim(),ex=$('eex').value.trim();
+  const svi=$('esvi').value.trim(),sblank=$('esblank').value.trim(),sen=$('esen').value.trim();
+  $('editErr').textContent='';
+  if(!vi||!en){$('editErr').textContent='Need a Vietnamese word and a meaning.';return}
+  if(nkey(vi)!==nkey(c.vi)&&Object.values(S.cards).some(o=>o!==c&&nkey(o.vi)===nkey(vi))){$('editErr').textContent='That Vietnamese spelling is already in your list.';return}
+  if((svi||sblank||sen)&&(!svi||!sblank)){$('editErr').textContent='A sentence needs both the full sentence and the blank word.';return}
+  if(svi&&sblank&&!svi.includes(sblank)){$('editErr').textContent='The blank word has to appear inside the sentence.';return}
+  c.vi=vi;c.en=en;c.ex=ex;
+  const next=(svi||sblank||sen)?{vi:svi,blank:sblank,en:sen}:null,prev=c.sent?{vi:c.sent.vi,blank:c.sent.blank,en:c.sent.en||''}:null;
+  if(JSON.stringify(next)!==JSON.stringify(prev)){if(next)c.sent=next;else delete c.sent}
+  saveNow();const edited=c;closeEdit();if($('v-words').classList.contains('on'))renderWords();reflectCard(edited)}
+function reflectCard(c){const it=sess&&sess.q[sess.i];if(!it||it.c!==c)return;
+  const en=it.t==='flash'&&it.d==='en';$('fvi').textContent=en?c.en:c.vi;$('fvi').className=en?'vi fen':'vi';
+  $('bvi').textContent=c.vi;$('ben').textContent=c.en;$('bex').textContent=c.ex||'';
+  if(it.t==='type'&&$('tRev').hidden)$('tEn').textContent=c.en;
+  if(it.t==='pick'&&!sess.done&&c.sent)showPick(c)}
 const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.lang='vi-VN';const v=speechSynthesis.getVoices().find(v=>/^vi/i.test(v.lang));if(v)u.voice=v;u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){toast('No Vietnamese voice')}}
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1300)}
@@ -248,7 +281,11 @@ function init(){if(inited)return renderHome();inited=true;show('home');
   $('mixSel').onchange=e=>{S.mix=e.target.value;save()};
   document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
   $('startBtn').onclick=()=>{if(S.g)S.g.showMore=0;sess=null;show('study')};$('quitBtn').onclick=()=>{sess=null;show('home')};
-  $('card').onclick=e=>{if(e.target.classList.contains('say'))return;$('card').classList.toggle('flip')};
+  $('card').onclick=e=>{if(e.target.closest('.say,.editbtn'))return;$('card').classList.toggle('flip')};
+  $('editCancel').onclick=closeEdit;$('editSave').onclick=saveEdit;$('evi').addEventListener('input',syncEditVi);
+  $('esvi').addEventListener('input',()=>{if(editing)editing.sync=false});$('esblank').addEventListener('input',()=>{if(editing)editing.sync=false});
+  $('editCard').onclick=e=>{e.stopPropagation();e.preventDefault();const c=cur();if(c&&c.vi&&S.cards[cardKey(c)])openEdit(cardKey(c))};
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('editSheet').hidden)closeEdit()});
   $('say1').onclick=$('say2').onclick=()=>cur()&&speak(cur().vi);
   document.querySelectorAll('.grade button[data-g]').forEach(b=>b.onclick=()=>answer(+b.dataset.g));
   let sx,sy;const cd=$('card');cd.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
@@ -262,7 +299,7 @@ function init(){if(inited)return renderHome();inited=true;show('home');
   $('expBtn').onclick=()=>{const b=new Blob([JSON.stringify(S)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='tuvung-backup-'+today()+'.json';a.click()};
   $('impBtn').onclick=()=>$('impFile').click();
   $('impFile').onchange=e=>e.target.files[0]&&handleFile(e.target.files[0],false);
-  $('impBtn').textContent=Object.keys(S.cards).length?'🔄 Update words (keeps your progress)':'📥 Import word list / backup';$('ver').textContent='Offline-ready · v10 · '+cards().length+' words';
+  $('impBtn').textContent=Object.keys(S.cards).length?'🔄 Update words (keeps your progress)':'📥 Import word list / backup';$('ver').textContent='Offline-ready · v11 · '+cards().length+' words';
   renderHome();
 }
 function welcome(){document.body.classList.add('welcome');$('v-welcome').classList.add('on')}

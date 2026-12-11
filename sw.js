@@ -1,5 +1,7 @@
-// v4: network-first for pages/scripts so fixes arrive promptly; cache fallback offline. GET same-origin only.
-const C='tuvung-v10';const F=['./','index.html','app.js','app.js?v=10','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+// v11: network-first for pages/scripts so fixes arrive promptly; cache fallback offline. GET same-origin only.
+// Activate only deletes old caches and claims clients. Never await client.navigate() here:
+// on WebKit/iOS that promise waits for the new page, which waits for activate, and the worker deadlocks.
+const C='tuvung-v11';const F=['./','index.html','app.js','app.js?v=11','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)).catch(()=>{}))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('tuvung-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin)return;
