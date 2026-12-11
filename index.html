@@ -24,7 +24,7 @@ nav button{flex:1;background:none;border:0;color:#8a83a3;padding:8px 0;font:inhe
 .inner{position:relative;width:100%;height:100%;transition:transform .5s cubic-bezier(.3,1.4,.6,1);transform-style:preserve-3d}
 .card.flip .inner{transform:rotateY(180deg)}
 .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:36px;background:#fff;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px;text-align:center;box-shadow:0 14px 34px #b9a8e044;border:4px solid var(--lav)}
-.back{transform:rotateY(180deg);background:#f4fffa;border-color:var(--mint)}.vi{font-size:36px;font-weight:900}.en{font-size:22px;margin-top:10px;font-weight:600}.ex{font-size:16px;color:#6b6385;margin-top:14px;font-style:italic}
+.back{transform:rotateY(180deg);background:#f4fffa;border-color:var(--mint)}.vi{font-size:36px;font-weight:900}.en{font-size:22px;margin-top:10px;font-weight:600}.ex{font-size:16px;color:#6b6385;margin-top:14px;font-style:italic;white-space:pre-wrap;overflow-wrap:anywhere}
 .tag{position:absolute;top:14px;left:14px;font-size:12px;font-weight:800;padding:5px 12px;border-radius:20px;color:var(--ink)}
 .say{position:absolute;top:10px;right:12px;font-size:24px;background:var(--blue);border:0;border-radius:50%;width:44px;height:44px}
 .hint{color:#9a93b3;font-size:14px;margin-top:18px}
@@ -37,7 +37,7 @@ nav button{flex:1;background:none;border:0;color:#8a83a3;padding:8px 0;font:inhe
 @keyframes pop{40%{transform:scale(1.07)}}
 .bar{height:12px;background:#fff;border-radius:12px;overflow:hidden;box-shadow:inset 0 1px 3px #0001}.bar i{display:block;height:100%;background:linear-gradient(90deg,#ffc6dd,#c9b8ff,#a8e6cf);border-radius:12px;transition:width .3s}
 input,select{width:100%;padding:13px 16px;border-radius:18px;border:2px solid var(--lav);font:inherit;font-size:17px;margin:5px 0;background:#fff;color:var(--ink)}
-.list .row{display:flex;align-items:center;gap:8px;background:#fff;border-radius:22px;padding:10px 12px;margin:8px 0;box-shadow:0 4px 12px #b9a8e022}
+.list .row{display:flex;align-items:flex-start;gap:8px;background:#fff;border-radius:22px;padding:10px 12px;margin:8px 0;box-shadow:0 4px 12px #b9a8e022}
 .row div{flex:1;min-width:0}.row small{color:#6b6385;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row select{width:auto;font-size:13px;padding:6px 8px;border-radius:12px}.row .say{width:38px;height:38px;font-size:18px}
 .tabs{display:flex;gap:6px;margin:8px 0}.tabs button{flex:1;border:0;border-radius:18px;padding:10px 2px;color:var(--ink);font:inherit;opacity:.55;font-weight:800}.tabs button.on{opacity:1;box-shadow:0 4px 12px #0001}
@@ -75,6 +75,28 @@ nav button{font-size:11px}.gpat{font-weight:800;color:#8b6fe8;margin:10px 0 0}.g
 .badges{display:flex;flex-wrap:wrap;gap:8px}.badges span{background:#fff;border-radius:16px;padding:7px 10px;font-size:13px;font-weight:700;box-shadow:0 2px 6px #0000000d}.badges span.lock{opacity:.35;filter:grayscale(1)}
 .srow{display:flex;align-items:center;gap:10px;margin-top:8px;min-height:34px}.smasc{font-size:30px;display:inline-block}.smasc.j{animation:bnc .45s}.smasc.s{animation:wig .4s}
 .combo{font-weight:900;background:var(--peach);border-radius:16px;padding:3px 10px}.combo:empty{display:none}.xpgain{font-weight:900;color:#8b6fe8;opacity:0;transition:.5s}.xpgain.on{opacity:1}
+.editbtn{display:inline-flex;align-items:center;justify-content:center;width:auto;border:0;border-radius:14px;background:var(--lav);color:var(--ink);font:inherit;font-weight:800;font-size:15px;min-width:44px;min-height:44px;padding:0 16px;margin-top:8px}
+.cardedit{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);margin-top:0;z-index:2;box-shadow:0 4px 12px #b9a8e044}
+.face.back{padding-bottom:72px}
+.sheet{position:fixed;inset:0;z-index:40;background:#3d35586b;display:flex;align-items:flex-end;justify-content:center}
+.sheetcard{background:#fffefb;width:min(560px,100%);max-height:min(92dvh,100%);display:flex;flex-direction:column;overflow:hidden;border-radius:28px 28px 0 0;border:4px solid var(--lav);box-shadow:0 -12px 36px #b9a8e066}
+.sheetbody{flex:1 1 auto;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px 16px 4px}
+.sheetacts{flex:none;padding:6px 16px calc(10px + env(safe-area-inset-bottom));background:#fffefb;box-shadow:0 -8px 18px #b9a8e022}
+.sheetacts .big,.sheetacts .btn2{margin:4px 0}
+.sheetacts .big{padding:14px;font-size:18px}
+.list .row .say,.list .row select{margin-top:6px}
+.sheetcard h3{margin:0 0 2px}
+.sheetcard label{display:block;font-size:13px;font-weight:800;color:#6b6385;margin-top:6px}
+.sheetcard textarea{width:100%;padding:13px 16px;border-radius:18px;border:2px solid var(--lav);font:inherit;font-size:17px;margin:5px 0;background:#fff;color:var(--ink);min-height:52px;resize:none}
+.sheetcard details{margin-top:6px;background:#f7f4ff;border-radius:18px;padding:4px 12px 8px}
+.sheetcard details .muted{margin:0 0 2px}
+.sheetcard summary{font-weight:800;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.sheetcard summary::-webkit-details-marker{display:none}
+.sheetcard summary:before{content:'▸ ';color:#8b6fe8}
+.sheetcard details[open] summary:before{content:'▾ '}
+.editerr{color:#b44b6a;font-weight:800;min-height:1.2em;margin:8px 2px}
+.editkeep{margin:4px 0 0}
+body.editing{overflow:hidden}
 </style></head><body>
 <header><h1>Từ Vựng 🇻🇳</h1><div class="streak" id="streak">🔥 0</div></header>
 <section class="view" id="v-welcome"><div class="wel"><div class="wem">🌸📚🌈</div><h2>Chào Jamie!</h2><p>Your pastel flashcard garden is ready. Load your private word list to plant the first seeds 🌱</p>
@@ -100,7 +122,7 @@ nav button{font-size:11px}.gpat{font-weight:800;color:#8b6fe8;margin:10px 0 0}.g
  <div class="bar"><i id="pbar" style="width:0"></i></div>
  <div class="srow"><span class="smasc" id="sMasc">🌱</span><span class="combo" id="combo"></span><span class="xpgain" id="xpGain"></span></div>
  <div class="card" id="card"><div class="inner"><div class="face front"><span class="tag" id="tag"></span><span class="dirlab" id="dirlab"></span><button class="say" id="say1">🔊</button><div class="vi" id="fvi"></div><div class="hint">chạm để lật · tap to flip</div></div>
- <div class="face back"><button class="say" id="say2">🔊</button><div class="vi" id="bvi"></div><div class="en" id="ben"></div><div class="ex" id="bex"></div></div></div></div>
+ <div class="face back"><button class="say" id="say2">🔊</button><div class="vi" id="bvi"></div><div class="en" id="ben"></div><div class="ex" id="bex"></div><button type="button" class="editbtn cardedit" id="editCard">✏️ Edit</button></div></div></div>
  <div id="pickBox" class="qbox" hidden><span class="qlab">🧩 Chọn từ đúng · Pick the word</span><div class="qsent" id="pSent"></div><div class="opts" id="pOpts"></div><div class="reveal" id="pRev" hidden></div></div>
  <div id="typeBox" class="qbox" hidden><span class="qlab">⌨️ Viết bằng tiếng Việt · Type it in Vietnamese</span><div class="qen" id="tEn"></div>
   <input id="tIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tiếng Việt…"><div class="trow"><button class="btn2" id="tHint">💡 Hint</button><button class="btn2" id="tShow">👀 Show answer</button></div>
@@ -140,5 +162,28 @@ nav button{font-size:11px}.gpat{font-weight:800;color:#8b6fe8;margin:10px 0 0}.g
  <label class="muted" style="display:flex;gap:10px;align-items:center;margin:10px 0"><input type="checkbox" id="safeToggle" style="width:auto"> Safe mode (no animations)</label><p class="muted" id="ver"></p>
 </section>
 <nav><button class="on" data-v="home"><b>🏠</b>Home</button><button data-v="study"><b>🃏</b>Practice</button><button data-v="words"><b>📚</b>Words</button><button data-v="gram"><b>📐</b>Ngữ pháp</button><button data-v="more"><b>⚙️</b>More</button></nav>
+<div class="sheet" id="editSheet" hidden role="dialog" aria-modal="true" aria-labelledby="editTitle">
+ <div class="sheetcard">
+  <div class="sheetbody">
+   <h3 id="editTitle">✏️ Edit word</h3>
+   <p class="muted editkeep" id="editKeep"></p>
+   <label for="evi">Tiếng Việt</label><input id="evi" autocomplete="off" autocapitalize="off" spellcheck="false" lang="vi" placeholder="Tiếng Việt">
+   <label for="een">Meaning</label><input id="een" autocomplete="off" placeholder="Meaning">
+   <label for="eex">Example / notes</label><textarea id="eex" rows="2" placeholder="Example or note (optional)"></textarea>
+   <details id="esentBox">
+    <summary>Sentence for fill-in-the-blank</summary>
+    <p class="muted">If the blank is the word itself, it follows the spelling above.</p>
+    <label for="esvi">Sentence</label><input id="esvi" autocomplete="off" autocapitalize="off" spellcheck="false" lang="vi" placeholder="Câu ví dụ…">
+    <label for="esblank">Blank</label><input id="esblank" autocomplete="off" autocapitalize="off" spellcheck="false" lang="vi" placeholder="Từ cần điền">
+    <label for="esen">Sentence meaning</label><input id="esen" autocomplete="off" placeholder="English for the sentence (optional)">
+   </details>
+  </div>
+  <div class="sheetacts">
+   <p class="editerr" id="editErr" role="alert"></p>
+   <button type="button" class="btn2" id="editCancel">Cancel</button>
+   <button type="button" class="big nopulse" id="editSave">Save</button>
+  </div>
+ </div>
+</div>
 <div class="toast" id="toast"></div><canvas id="cf"></canvas>
-<script src="app.js?v=10"></script></body></html>
+<script src="app.js?v=11"></script></body></html>
