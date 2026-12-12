@@ -1,5 +1,5 @@
 # Từ Vựng
-Pastel offline flashcard PWA. Ships with no words: load your own list (JSON or CSV front,back,hint,publishedAt) on first launch. Data stays in the browser.
+Black-and-white offline flashcard PWA. Ships with no words: load your own list (JSON or CSV front,back,hint,publishedAt) on first launch. Data stays in the browser.
 
 ## v10 review rules
 - Due Practiced/Learned reviews come before new words or new grammar. New material uses only the daily goal allowance left after reviews; you can still finish overdue reviews after reaching the goal.
