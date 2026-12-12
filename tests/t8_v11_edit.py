@@ -1,5 +1,5 @@
 # Synthetic-only checks for editing saved words. Run: python tests/t8_v11_edit.py
-import json, tempfile
+import json, struct, tempfile
 from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -175,13 +175,18 @@ with sync_playwright() as p:
  pg.reload();pg.wait_for_function('window.__app&&__app.S&&__app.S.cards.w0')
  chk('reload keeps every edit',card(pg,'w0')['vi']=='dạo mát' and card(pg,'w1')['due']==due and card(pg,uid)['en']=='hello' and card(pg,'w8')['s']=='learned' and pg.evaluate('Object.keys(__app.S.cards).length')==301)
  pg.click('nav button[data-v="more"]')
- chk('version label bumped', 'v11' in pg.locator('#ver').inner_text())
+ chk('version label bumped', 'v12' in pg.locator('#ver').inner_text())
  ctx.close();b.close()
-sw=(BASE/'sw.js').read_text();html=(BASE/'index.html').read_text()
+sw=(BASE/'sw.js').read_text();html=(BASE/'index.html').read_text();manifest=(BASE/'manifest.webmanifest').read_text()
 activate=sw.split("addEventListener('activate'")[1].split("addEventListener('fetch'")[0]
-chk('cache is v11', "tuvung-v11" in sw and "app.js?v=11" in sw and 'app.js?v=11' in html)
+chk('cache is v12', "tuvung-v12" in sw and "app.js?v=12" in sw and 'app.js?v=12' in html and 'tuvung-v11' not in sw)
 chk('activate does not navigate', 'navigate' not in activate and 'clients.claim()' in activate)
 chk('other caches stay untouched', "startsWith('tuvung-')" in sw)
+chk('icons cache-busted', all(s in html for s in ['favicon.ico?v=12','favicon-32.png?v=12','icon-180.png?v=12','icon-192.png?v=12','manifest.webmanifest?v=12']) and 'icon-192.png?v=12' in manifest and 'icon-512.png?v=12' in manifest)
+def png_wh(name):
+ b=(BASE/name).read_bytes();assert b[:8]==b'\x89PNG\r\n\x1a\n' and b[12:16]==b'IHDR';return struct.unpack('>II', b[16:24])
+for name,wh in [('favicon-32.png',(32,32)),('icon-180.png',(180,180)),('icon-192.png',(192,192)),('icon-512.png',(512,512))]:
+ chk(name+' dimensions', png_wh(name)==wh)
 (OUT/'v11-edit-assertions.json').write_text(json.dumps(CHECKS,ensure_ascii=False,indent=2))
 print('ALL PASS',len(CHECKS))
 print('SHOTS',SHOT)
