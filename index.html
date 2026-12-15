@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Từ Vựng">
-<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0A0A0A"><link rel="manifest" href="manifest.webmanifest?v=14"><link rel="icon" href="favicon.ico?v=14" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=14"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=14"><link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=14">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0A0A0A"><link rel="manifest" href="manifest.webmanifest?v=15"><link rel="icon" href="favicon.ico?v=15" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=15"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=15"><link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=15">
 <title>Từ Vựng</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -170,6 +170,8 @@ select option{background:#1C1C1E;color:#fff}
  <label class="muted">Mix</label><select id="mixSel"><option value="50,25,25">Balanced (50 / 25 / 25)</option><option value="70,15,15">Mostly flashcards (70 / 15 / 15)</option><option value="34,33,33">Even (⅓ each)</option><option value="20,40,40">Mostly quizzes (20 / 40 / 40)</option></select>
  <label class="muted">Cards per session</label><select id="sessSel"><option>10</option><option>20</option><option>30</option><option>50</option></select>
  <label class="muted" style="display:flex;gap:10px;align-items:center;margin:10px 0"><input type="checkbox" id="sndToggle" style="width:auto"> 🔔 Sounds &amp; buzz effects</label>
+ <button type="button" class="btn2" id="testSnd">🔊 Test sound</button>
+ <p class="muted">Plays a short Vietnamese clip. This still plays when the iPhone ringer is off.</p>
  <h3>💾 Backup</h3><button class="btn2" id="expBtn">Export progress (JSON)</button><button class="btn2" id="impBtn">📥 Import word list / backup</button><input type="file" id="impFile" accept=".json,.csv,application/json,text/csv" hidden>
  <label class="muted" style="display:flex;gap:10px;align-items:center;margin:10px 0"><input type="checkbox" id="safeToggle" style="width:auto"> Safe mode (no animations)</label><p class="muted" id="ver"></p>
 </section>
@@ -198,4 +200,4 @@ select option{background:#1C1C1E;color:#fff}
  </div>
 </div>
 <div class="toast" id="toast"></div><canvas id="cf"></canvas>
-<script src="app.js?v=14"></script></body></html>
+<script src="app.js?v=15"></script></body></html>
