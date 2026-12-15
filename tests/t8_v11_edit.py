@@ -175,14 +175,14 @@ with sync_playwright() as p:
  pg.reload();pg.wait_for_function('window.__app&&__app.S&&__app.S.cards.w0')
  chk('reload keeps every edit',card(pg,'w0')['vi']=='dạo mát' and card(pg,'w1')['due']==due and card(pg,uid)['en']=='hello' and card(pg,'w8')['s']=='learned' and pg.evaluate('Object.keys(__app.S.cards).length')==301)
  pg.click('nav button[data-v="more"]')
- chk('version label bumped', 'v13' in pg.locator('#ver').inner_text())
+ chk('version label bumped', 'v14' in pg.locator('#ver').inner_text())
  ctx.close();b.close()
 sw=(BASE/'sw.js').read_text();html=(BASE/'index.html').read_text();manifest=(BASE/'manifest.webmanifest').read_text()
 activate=sw.split("addEventListener('activate'")[1].split("addEventListener('fetch'")[0]
-chk('cache is v13', "tuvung-v13" in sw and "app.js?v=13" in sw and 'app.js?v=13' in html and 'tuvung-v12' not in sw)
+chk('cache is v14', "tuvung-v14" in sw and "app.js?v=14" in sw and 'app.js?v=14' in html and 'tuvung-v13' not in sw)
 chk('activate does not navigate', 'navigate' not in activate and 'clients.claim()' in activate)
 chk('other caches stay untouched', "startsWith('tuvung-')" in sw)
-chk('icons cache-busted', all(s in html for s in ['favicon.ico?v=13','favicon-32.png?v=13','icon-180.png?v=13','icon-192.png?v=13','manifest.webmanifest?v=13']) and 'icon-192.png?v=13' in manifest and 'icon-512.png?v=13' in manifest)
+chk('icons cache-busted', all(s in html for s in ['favicon.ico?v=14','favicon-32.png?v=14','icon-180.png?v=14','icon-192.png?v=14','manifest.webmanifest?v=14']) and 'icon-192.png?v=14' in manifest and 'icon-512.png?v=14' in manifest)
 chk('theme is black and white', 'content="#0A0A0A"' in html and '"theme_color":"#0A0A0A"' in manifest and '"background_color":"#000000"' in manifest and '#fdf6ff' not in html and '#fdf6ff' not in manifest)
 chk('pastel palette removed', all(x not in html and x not in (BASE/'app.js').read_text() for x in ['#ddd3fb','#bff0dc','#ffd6c4','#cfe6ff','#fff1b8','#ffd1e1','#b8a4ff','#c9b8ff']))
 def png_wh(name):

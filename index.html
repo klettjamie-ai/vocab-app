@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Từ Vựng">
-<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0A0A0A"><link rel="manifest" href="manifest.webmanifest?v=13"><link rel="icon" href="favicon.ico?v=13" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=13"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=13"><link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=13">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0A0A0A"><link rel="manifest" href="manifest.webmanifest?v=14"><link rel="icon" href="favicon.ico?v=14" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=14"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=14"><link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=14">
 <title>Từ Vựng</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -23,12 +23,12 @@ nav button{flex:1;background:none;border:0;color:var(--muted);padding:8px 0;font
 @keyframes pulse{50%{transform:scale(1.03)}}
 .card{perspective:1000px;height:50vh;max-height:420px;margin:10px 0 16px;touch-action:pan-y}
 .inner{position:relative;width:100%;height:100%;transition:transform .5s cubic-bezier(.3,1.4,.6,1);transform-style:preserve-3d}
-.card.flip .inner{transform:rotateY(180deg)}
+.card.flip .inner{transform:rotateY(180deg)}.card:not(.flip) .back,.card.flip .front{pointer-events:none}
 .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:36px;background:var(--card);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px;text-align:center;box-shadow:0 14px 34px #00000088;border:4px solid var(--line2)}
 .back{transform:rotateY(180deg);background:var(--sheet);border-color:#fff}.vi{font-size:36px;font-weight:900}.en{font-size:22px;margin-top:10px;font-weight:600}.ex{font-size:16px;color:var(--muted);margin-top:14px;font-style:italic;white-space:pre-wrap;overflow-wrap:anywhere}
 .tag{position:absolute;top:14px;left:14px;font-size:12px;font-weight:800;padding:5px 12px;border-radius:20px;color:#fff}
 .tag.practiced,.tag.learned{color:#000}
-.say{position:absolute;top:10px;right:12px;font-size:24px;background:#fff;border:0;border-radius:50%;width:44px;height:44px}
+.say{position:absolute;top:10px;right:12px;z-index:3;touch-action:manipulation;font-size:24px;background:#fff;border:0;border-radius:50%;width:44px;height:44px}
 .hint{color:var(--muted);font-size:14px;margin-top:18px}
 .grade{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.grade button{border:0;border-radius:24px;padding:15px 4px;font:inherit;font-size:16px;font-weight:800;color:#fff;box-shadow:0 6px 14px #00000066;transition:transform .12s}.grade button:active{transform:scale(.92)}
 .g0,.grade button.g0{background:var(--no);color:#fff}.g1,.grade button.g1{background:var(--mid);color:#000}.g2,.grade button.g2{background:var(--ok);color:#000}
@@ -50,7 +50,7 @@ input:disabled,textarea:disabled{opacity:1;color:#fff;-webkit-text-fill-color:#f
 .tabs{display:flex;gap:6px;margin:8px 0}.tabs button{flex:1;border:0;border-radius:18px;padding:10px 2px;color:var(--muted);background:var(--card);font:inherit;font-weight:800}.tabs button.on{opacity:1;color:#000;box-shadow:0 4px 12px #00000066}
 .tabs button.on.learn{background:#fff;color:#000}.tabs button.on.practiced{background:var(--mid);color:#000}.tabs button.on.learned{background:var(--ok);color:#000}
 .empty{text-align:center;padding:30px 10px;color:var(--muted)}.empty .e{font-size:54px;display:block;animation:bnc 1.8s 2}
-.toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.6);background:#fff;color:#000;border:4px solid #fff;padding:18px 26px;border-radius:28px;font-size:22px;font-weight:900;opacity:0;transition:.35s cubic-bezier(.3,1.6,.6,1);pointer-events:none;z-index:9;box-shadow:0 12px 30px #000000aa}
+.toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.6);background:#fff;color:#000;border:4px solid #fff;padding:18px 26px;border-radius:28px;font-size:22px;font-weight:900;opacity:0;transition:.35s cubic-bezier(.3,1.6,.6,1);pointer-events:none;z-index:9;box-shadow:0 12px 30px #000000aa;max-width:min(92vw,440px);line-height:1.3;text-align:center}.toast.long{font-size:16px}
 .toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 canvas#cf{position:fixed;inset:0;pointer-events:none;z-index:8}.muted{color:var(--muted);font-size:14px}
 h3{margin:18px 0 6px}
@@ -133,8 +133,8 @@ select option{background:#1C1C1E;color:#fff}
 <section class="view" id="v-study">
  <div class="bar"><i id="pbar" style="width:0"></i></div>
  <div class="srow"><span class="smasc" id="sMasc">🌱</span><span class="combo" id="combo"></span><span class="xpgain" id="xpGain"></span></div>
- <div class="card" id="card"><div class="inner"><div class="face front"><span class="tag" id="tag"></span><span class="dirlab" id="dirlab"></span><button class="say" id="say1">🔊</button><div class="vi" id="fvi"></div><div class="hint">chạm để lật · tap to flip</div></div>
- <div class="face back"><button class="say" id="say2">🔊</button><div class="vi" id="bvi"></div><div class="en" id="ben"></div><div class="ex" id="bex"></div><button type="button" class="editbtn cardedit" id="editCard">✏️ Edit</button></div></div></div>
+ <div class="card" id="card"><div class="inner"><div class="face front"><span class="tag" id="tag"></span><span class="dirlab" id="dirlab"></span><button type="button" class="say" id="say1" aria-label="Listen">🔊</button><div class="vi" id="fvi"></div><div class="hint">chạm để lật · tap to flip</div></div>
+ <div class="face back"><button type="button" class="say" id="say2" aria-label="Listen">🔊</button><div class="vi" id="bvi"></div><div class="en" id="ben"></div><div class="ex" id="bex"></div><button type="button" class="editbtn cardedit" id="editCard">✏️ Edit</button></div></div></div>
  <div id="pickBox" class="qbox" hidden><span class="qlab">🧩 Chọn từ đúng · Pick the word</span><div class="qsent" id="pSent"></div><div class="opts" id="pOpts"></div><div class="reveal" id="pRev" hidden></div></div>
  <div id="typeBox" class="qbox" hidden><span class="qlab">⌨️ Viết bằng tiếng Việt · Type it in Vietnamese</span><div class="qen" id="tEn"></div>
   <input id="tIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tiếng Việt…"><div class="trow"><button class="btn2" id="tHint">💡 Hint</button><button class="btn2" id="tShow">👀 Show answer</button></div>
@@ -198,4 +198,4 @@ select option{background:#1C1C1E;color:#fff}
  </div>
 </div>
 <div class="toast" id="toast"></div><canvas id="cf"></canvas>
-<script src="app.js?v=13"></script></body></html>
+<script src="app.js?v=14"></script></body></html>
