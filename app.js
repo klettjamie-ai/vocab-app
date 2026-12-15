@@ -160,11 +160,15 @@ function reflectCard(c){const it=sess&&sess.q[sess.i];if(!it||it.c!==c)return;
   if(it.t==='type'&&$('tRev').hidden)$('tEn').textContent=c.en;
   if(it.t==='pick'&&!sess.done&&c.sent)showPick(c)}
 const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
-// iOS Safari (especially a Home Screen PWA) leaves speechSynthesis paused, returns no voices until
-// voiceschanged — sometimes only inside that callback — and drops a speak() that shares a turn with cancel().
-let cachedVoices=[],heldUtter=null;
-const NO_VI='No Vietnamese voice. iOS Settings > Accessibility > Spoken Content > Voices > Vietnamese';
+// iOS Home Screen mutes speechSynthesis (silent switch) and often drops it entirely.
+// A real <audio> clip still plays. This endpoint returns audio/mpeg with the page's Referer and allows reading the bytes (Google's translate_tts 404s on that Referer and blocks caching).
+let cachedVoices=[],heldUtter=null,heldAudio=null,audioGen=0;
+const clipMem=new Map(),clipOrder=[];
+const AUDIO_CACHE='tuvung-audio',CLIP_MAX=24;
+const NO_SOUND='No sound. Check your internet, or add a Vietnamese voice: iOS Settings > Accessibility > Spoken Content > Voices > Vietnamese';
 const viVoiceOf=list=>(list||[]).find(v=>v&&/^vi/i.test(v.lang||''))||null;
+const clipKey=t=>String(t||'').normalize('NFC').replace(/\s+/g,' ').trim();
+function ttsUrl(text){return 'https://code.responsivevoice.org/getvoice.php?tl=vi&sv=g1&pitch=0.5&rate=0.5&vol=1&t='+encodeURIComponent(text)}
 function refreshVoices(){
   try{const live=(window.speechSynthesis&&speechSynthesis.getVoices())||[];if(live.length)cachedVoices=live}catch(e){}
   return cachedVoices;
@@ -173,25 +177,72 @@ function iosSpeech(){
   try{const ua=navigator.userAgent||'';if(/iP(hone|ad|od)/.test(ua))return true;if(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)return true;if(navigator.standalone)return true}catch(e){}
   return false;
 }
-function speak(t){
-  t=String(t==null?'':t).trim();if(!t)return;
+function rememberClip(key,blob,persist){
+  if(!key||!blob||blob.size<200||blob.size>400000)return;
+  const prev=clipMem.get(key);if(prev)URL.revokeObjectURL(prev);
+  clipMem.set(key,URL.createObjectURL(blob));
+  const i=clipOrder.indexOf(key);if(i>=0)clipOrder.splice(i,1);
+  clipOrder.push(key);
+  while(clipOrder.length>CLIP_MAX){const old=clipOrder.shift(),u=clipMem.get(old);if(u)URL.revokeObjectURL(u);clipMem.delete(old)}
+  if(persist&&window.caches)caches.open(AUDIO_CACHE).then(c=>c.put(ttsUrl(key),new Response(blob.slice(),{headers:{'Content-Type':'audio/mpeg'}}))).catch(()=>{})
+}
+function fetchClip(key){
+  fetch(ttsUrl(key),{mode:'cors',referrerPolicy:'no-referrer'}).then(r=>{
+    if(!r.ok)throw new Error('status');
+    const ct=r.headers.get('content-type')||'';
+    if(ct&&!/audio|mpeg/i.test(ct))throw new Error('type');
+    return r.blob();
+  }).then(b=>rememberClip(key,b,true)).catch(()=>{})
+}
+function warmClips(){
+  if(!window.caches)return;
+  caches.open(AUDIO_CACHE).then(c=>c.keys()).then(reqs=>Promise.all(reqs.slice(-CLIP_MAX).map(req=>caches.match(req).then(res=>{
+    if(!res)return;let key='';try{key=clipKey(decodeURIComponent(new URL(req.url).searchParams.get('t')||''))}catch(e){return}
+    if(!key)return;return res.blob().then(b=>rememberClip(key,b,false));
+  })))).catch(()=>{})
+}
+// The element is created here and play() runs in speak(), still inside the tap, before any await.
+function makeClip(t){
+  const key=clipKey(t),cached=clipMem.has(key),a=new Audio();
+  a.playsInline=true;a.setAttribute('playsinline','');a.referrerPolicy='no-referrer';a.preload='auto';a.src=cached?clipMem.get(key):ttsUrl(key);
+  if(cached){const i=clipOrder.indexOf(key);if(i>=0){clipOrder.splice(i,1);clipOrder.push(key)}}
+  try{a.style.display='none';document.body.appendChild(a)}catch(e){}
+  if(heldAudio&&heldAudio!==a){heldAudio.onerror=null;try{heldAudio.pause()}catch(e){}}
+  heldAudio=a;
+  return {a,key,cached};
+}
+function speakSynth(t,gen){
   let ss;try{ss=window.speechSynthesis}catch(e){ss=null}
-  if(!ss||typeof SpeechSynthesisUtterance!=='function'){toast(NO_VI,4800);return}
+  if(!ss||typeof SpeechSynthesisUtterance!=='function')return false;
   const voices=refreshVoices(),vi=viVoiceOf(voices);
-  // An empty list means “not loaded yet”, not “Vietnamese is missing”. Speak with lang either way.
-  if(voices.length&&!vi){toast(NO_VI,4800);return}
+  if(voices.length&&!vi)return false;
   try{if(ss.paused)ss.resume()}catch(e){}
   try{if(ss.speaking||ss.pending){ss.cancel();ss.resume()}}catch(e){}
-  let u;try{u=new SpeechSynthesisUtterance(t)}catch(e){return}
+  let u;try{u=new SpeechSynthesisUtterance(t)}catch(e){return false}
   u.lang='vi-VN';u.rate=.85;
   if(vi){try{u.voice=vi}catch(e){}}
-  heldUtter=u; // WebKit can collect an utterance before it starts
-  try{ss.speak(u)}catch(e){return}
+  u.onerror=()=>{if(gen===audioGen)toast(NO_SOUND,4800)};
+  heldUtter=u;
+  try{ss.speak(u)}catch(e){return false}
   try{ss.resume()}catch(e){}
-  // Standalone iOS queues the utterance and then sits paused. Nudge it inside the tap.
   if(iosSpeech()){try{ss.pause();ss.resume()}catch(e){}}
+  return true;
+}
+function speak(t){
+  t=clipKey(t);if(!t)return;
+  const gen=++audioGen;let settled=false;
+  const fail=()=>{if(settled||gen!==audioGen)return;settled=true;if(!speakSynth(t,gen))toast(NO_SOUND,4800)};
+  try{
+    const {a,key,cached}=makeClip(t);
+    a.onerror=fail;
+    const p=a.play();
+    const ok=()=>{if(gen===audioGen)settled=true;if(!cached)fetchClip(key)};
+    if(p&&typeof p.then==='function')p.then(ok,fail);
+    else ok();
+  }catch(e){fail()}
 }
 try{if(window.speechSynthesis){refreshVoices();const onv=()=>refreshVoices();speechSynthesis.addEventListener('voiceschanged',onv);speechSynthesis.onvoiceschanged=onv}}catch(e){}
+try{warmClips()}catch(e){}
 function toast(m,ms){const t=$('toast');t.textContent=m;t.classList.toggle('long',!!(ms>2000));t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>{t.classList.remove('on');t.classList.remove('long')},ms||1300)}
 function celebrate(m,big=true){toast(m);confetti(big?160:50)}
 function confetti(n){if(SAFE)return;const cv=$('cf');if(cv._busy)return;cv.style.display='block';const x=cv.getContext('2d');cv.width=innerWidth;cv.height=innerHeight;const cols=['#FFFFFF','#E6B325','#3DDC84','#A8A8A8','#FFFFFF','#E6B325'];
@@ -333,7 +384,8 @@ function init(){if(inited)return renderHome();inited=true;show('home');
   $('expBtn').onclick=()=>{const b=new Blob([JSON.stringify(S)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='tuvung-backup-'+today()+'.json';a.click()};
   $('impBtn').onclick=()=>$('impFile').click();
   $('impFile').onchange=e=>e.target.files[0]&&handleFile(e.target.files[0],false);
-  $('impBtn').textContent=Object.keys(S.cards).length?'🔄 Update words (keeps your progress)':'📥 Import word list / backup';$('ver').textContent='Offline-ready · v14 · '+cards().length+' words';
+  $('testSnd').onclick=()=>speak('xin chào');
+  $('impBtn').textContent=Object.keys(S.cards).length?'🔄 Update words (keeps your progress)':'📥 Import word list / backup';$('ver').textContent='Offline-ready · v15 · '+cards().length+' words';
   renderHome();
 }
 function welcome(){document.body.classList.add('welcome');$('v-welcome').classList.add('on')}
