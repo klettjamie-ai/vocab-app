@@ -93,7 +93,9 @@ function gramQueue(n,now=Date.now(),newBudget=newAllowance()){
 const gType=()=>['choose','fill','reorder','build'][Math.random()*4|0];
 function startSession(mode){
   settings();rollDay();if(mode==='gram'&&!S.gon)mode=undefined;
-  const n=S.sessN,now=Date.now(),budget=newAllowance(),gm=mode==='gram'?n:(hasGram()&&S.gon?Math.round(n*(S.gmix==null?20:S.gmix)/100):0);
+  const n=S.sessN,now=Date.now(),allow=newAllowance(),extra=allow<=0;
+  // The daily goal is a target. Once it is met, Start study and “one more round” still fill a session: due reviews first, then new words.
+  const budget=extra?n:allow,gm=mode==='gram'?n:(hasGram()&&S.gon?Math.round(n*(S.gmix==null?20:S.gmix)/100):0);
   const toG=c=>({g:c.id,t:gType()}),toW=c=>({c,t:pickType(c)});
   // First allocate only DUE reviews, preserving the grammar mix where possible.
   let gs=gramQueue(gm,now,0),ws=mode==='gram'?[]:buildQueue(n-gs.length,now,0);
@@ -102,14 +104,14 @@ function startSession(mode){
   // New grammar/words can use only slots left after every eligible review.
   const left=Math.max(0,Math.min(n-due.length,budget-due.length)),gnew=gm?gramQueue(gm,now,budget).filter(c=>c.s==='learn').slice(0,Math.min(left,Math.max(0,gm-gs.length))):[];
   const wnew=mode==='gram'?[]:buildQueue(n,now,budget-gnew.length).filter(c=>c.s==='learn').slice(0,left-gnew.length);
-  const q=due.concat(wnew.map(toW),gnew.map(toG));sess={q,i:0,mode,total:q.length};showCard();
+  const q=due.concat(wnew.map(toW),gnew.map(toG));sess={q,i:0,mode,total:q.length,extra};showCard();
 }
 const cur=()=>sess&&sess.q[sess.i]&&(sess.q[sess.i].c||(sess.q[sess.i].g&&S.gram[sess.q[sess.i].g]));
-function showCard(){const it=sess.q[sess.i],c=it&&it.c,st=it&&(c||(it.g&&S.gram[it.g]));if(st&&st.s==='learn'&&!st.seen&&newAllowance()<=0){sess.i++;return showCard()}$('card').classList.remove('flip');sess.done=false;
+function showCard(){const it=sess.q[sess.i],c=it&&it.c,st=it&&(c||(it.g&&S.gram[it.g]));if(!sess.extra&&st&&st.s==='learn'&&!st.seen&&newAllowance()<=0){sess.i++;return showCard()}$('card').classList.remove('flip');sess.done=false;
   const t=it?(it.g?'gram':it.t):'flash';$('card').hidden=t!=='flash';$('gradeRow').hidden=t!=='flash';$('pickBox').hidden=t!=='pick';$('typeBox').hidden=t!=='type';$('gramBox').hidden=t!=='gram';$('qNext').hidden=true;
   if(t==='gram'){$('pbar').style.width=(sess.i/sess.q.length*100)+'%';return showGram(it)}
   if(!c){celebrate('🎉 Xong rồi! Giỏi quá!');sess=null;return show('home')}
-  if(t==='flash'&&!it.d)it.d=flashDir();const en=t==='flash'&&it.d==='en';$('fvi').textContent=en?c.en:c.vi;$('fvi').className=en?'vi fen':'vi';$('say1').hidden=en;$('dirlab').textContent=en?'EN → VI':'VI → EN';$('bvi').textContent=c.vi;$('ben').textContent=c.en;$('bex').textContent=c.ex||'';
+  if(t==='flash'&&!it.d)it.d=flashDir();const en=t==='flash'&&it.d==='en';$('fvi').textContent=en?c.en:c.vi;$('fvi').className=en?'vi fen':'vi';$('say1').hidden=en;$('say1').dataset.say=$('say2').dataset.say=c.vi;$('dirlab').textContent=en?'EN → VI':'VI → EN';$('bvi').textContent=c.vi;$('ben').textContent=c.en;$('bex').textContent=c.ex||'';
   $('tag').textContent=NAMES[c.s];$('tag').className='tag '+c.s;$('pbar').style.width=(sess.i/sess.q.length*100)+'%';if(t==='pick')showPick(c);if(t==='type')showType(c)}
 function answer(g){if(!sess)return;const c=cur();if(!c)return;const cd=$('card');cd.classList.remove('wig','bnc','pop');void cd.offsetWidth;cd.classList.add(['wig','pop','bnc'][g]);record(c,g);sess.i++;showCard()}
 function record(c,g,item){grade(c,g);
@@ -126,7 +128,6 @@ function renderWords(){document.querySelectorAll('#wtabs button').forEach(b=>b.c
   $('wlist').innerHTML=(list.length?`<p class="muted">${list.length} words</p>`:`<div class="empty"><span class="e">${q?'🔍':EMO[tab]}</span><b>${q?'Không thấy từ nào!':'Nothing here yet!'}</b><br>${q?'Try another search ✨':'Practice a bit and words will bloom here 🌸'}</div>`)+list.slice(0,shown).map(row).join('');
   $('more').style.display=list.length>shown?'':'none';
   $('wlist').querySelectorAll('select').forEach(s=>s.onchange=()=>{move(s.dataset.id,s.value);toast('Moved ✓');renderWords()});
-  $('wlist').querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>speak(b.dataset.say));
   $('wlist').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEdit(b.dataset.edit))}
 // Progress lives on the card object under a stable id. Editing spelling or meaning must not rekey the card or rebuild SRS fields.
 let editing=null;
@@ -159,8 +160,39 @@ function reflectCard(c){const it=sess&&sess.q[sess.i];if(!it||it.c!==c)return;
   if(it.t==='type'&&$('tRev').hidden)$('tEn').textContent=c.en;
   if(it.t==='pick'&&!sess.done&&c.sent)showPick(c)}
 const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
-function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.lang='vi-VN';const v=speechSynthesis.getVoices().find(v=>/^vi/i.test(v.lang));if(v)u.voice=v;u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){toast('No Vietnamese voice')}}
-function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1300)}
+// iOS Safari (especially a Home Screen PWA) leaves speechSynthesis paused, returns no voices until
+// voiceschanged — sometimes only inside that callback — and drops a speak() that shares a turn with cancel().
+let cachedVoices=[],heldUtter=null;
+const NO_VI='No Vietnamese voice. iOS Settings > Accessibility > Spoken Content > Voices > Vietnamese';
+const viVoiceOf=list=>(list||[]).find(v=>v&&/^vi/i.test(v.lang||''))||null;
+function refreshVoices(){
+  try{const live=(window.speechSynthesis&&speechSynthesis.getVoices())||[];if(live.length)cachedVoices=live}catch(e){}
+  return cachedVoices;
+}
+function iosSpeech(){
+  try{const ua=navigator.userAgent||'';if(/iP(hone|ad|od)/.test(ua))return true;if(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)return true;if(navigator.standalone)return true}catch(e){}
+  return false;
+}
+function speak(t){
+  t=String(t==null?'':t).trim();if(!t)return;
+  let ss;try{ss=window.speechSynthesis}catch(e){ss=null}
+  if(!ss||typeof SpeechSynthesisUtterance!=='function'){toast(NO_VI,4800);return}
+  const voices=refreshVoices(),vi=viVoiceOf(voices);
+  // An empty list means “not loaded yet”, not “Vietnamese is missing”. Speak with lang either way.
+  if(voices.length&&!vi){toast(NO_VI,4800);return}
+  try{if(ss.paused)ss.resume()}catch(e){}
+  try{if(ss.speaking||ss.pending){ss.cancel();ss.resume()}}catch(e){}
+  let u;try{u=new SpeechSynthesisUtterance(t)}catch(e){return}
+  u.lang='vi-VN';u.rate=.85;
+  if(vi){try{u.voice=vi}catch(e){}}
+  heldUtter=u; // WebKit can collect an utterance before it starts
+  try{ss.speak(u)}catch(e){return}
+  try{ss.resume()}catch(e){}
+  // Standalone iOS queues the utterance and then sits paused. Nudge it inside the tap.
+  if(iosSpeech()){try{ss.pause();ss.resume()}catch(e){}}
+}
+try{if(window.speechSynthesis){refreshVoices();const onv=()=>refreshVoices();speechSynthesis.addEventListener('voiceschanged',onv);speechSynthesis.onvoiceschanged=onv}}catch(e){}
+function toast(m,ms){const t=$('toast');t.textContent=m;t.classList.toggle('long',!!(ms>2000));t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>{t.classList.remove('on');t.classList.remove('long')},ms||1300)}
 function celebrate(m,big=true){toast(m);confetti(big?160:50)}
 function confetti(n){if(SAFE)return;const cv=$('cf');if(cv._busy)return;cv.style.display='block';const x=cv.getContext('2d');cv.width=innerWidth;cv.height=innerHeight;const cols=['#FFFFFF','#E6B325','#3DDC84','#A8A8A8','#FFFFFF','#E6B325'];
   const P=Array.from({length:n},()=>({x:cv.width/2,y:cv.height/3,vx:(Math.random()-.5)*14,vy:-Math.random()*12-3,c:cols[Math.random()*6|0],r:Math.random()*6+3,a:Math.random()*6}));let f=0;
@@ -212,7 +244,7 @@ function reward(g){const G_=G(),t=today();G_.total++;const d=G_.days[t]=G_.days[
 // ---- Grammar exercises (content from the private word file)
 const brk=s=>[...s.matchAll(/\[(.*?)\]/g)].map(m=>m[1]);const clean=s=>s.replace(/\[(.*?)\]/g,'$1');
 function gReveal(p,it,ok,extra){const hl=esc(it.vi).replace(/\[(.*?)\]/g,'<b class="hl">$1</b>');
-  return `${extra||''}<div class="gpat">${esc(p.pattern)}</div><small>${esc(p.explain)}</small><br>${hl} <button class="say" data-say="${esc(clean(it.vi))}">🔊</button><br><small>${esc(it.en)}</small>`}
+  return `${extra||''}<div class="gpat">${esc(p.pattern)}</div><small>${esc(p.explain)}</small><br>${hl} <button type="button" class="say" data-say="${esc(clean(it.vi))}" aria-label="Listen">🔊</button><br><small>${esc(it.en)}</small>`}
 function gFinish(g,html,cls){const it=sess.q[sess.i],r=$('gRev');r.className='reveal '+cls;r.innerHTML=html;r.hidden=false;finishQ('gramBox',g,it)}
 function showGram(item){const p=S.gdata.points[item.g],it=p.items[Math.random()*p.items.length|0],b=brk(it.vi);sess.gi={p,it};
   ['gOpts','gFill','gReo','gBuild','gSelf','gRev'].forEach(id=>$(id).hidden=true);$('gPat').textContent='';$('gPrompt').textContent='';$('gSent').textContent='';
@@ -235,7 +267,7 @@ function gCheckFill(){if(sess.done)return;const {p,it}=sess.gi,want=plain(brk(it
 function gCheckReo(){if(sess.done)return;if(sess.pool.length)return toast('Use all the words 🧩');const {p,it}=sess.gi,ok=plain(sess.ans.map(c=>c.w).join(' '))===plain(sess.chips.map(c=>c.w).join(' '));
   gFinish(ok?2:0,gReveal(p,it,ok,ok?'🎉 Đúng rồi!':'💭 Câu đúng là:'),ok?'ok':'no')}
 function gShowModel(){if(sess.done||sess.gshown)return;sess.gshown=1;const {p,it}=sess.gi;$('gShow').hidden=true;$('gTxt').disabled=true;const r=$('gRev');r.className='reveal';r.innerHTML=gReveal(p,it,0,'✍️ Câu mẫu:');r.hidden=false;
-  r.querySelectorAll('[data-say]').forEach(x=>x.onclick=()=>speak(x.dataset.say));$('gSelf').hidden=false}
+  $('gSelf').hidden=false}
 function gSelfGrade(g){if(sess.done)return;$('gSelf').hidden=true;$('gTxt').disabled=false;sess.gshown=0;const it=sess.q[sess.i];record(cur(),g,it);sess.done=true;$('qNext').hidden=false;if(g===2)confetti(30)}
 const GS={learn:'To learn',practiced:'Practiced',learned:'Learned'};
 function renderGram(){const el=$('gList');if(!hasGram()){$('gSum').innerHTML='';el.innerHTML='<div class="empty"><span class="e">📐</span><b>No grammar yet</b><br>Go to More → 🔄 Update words and pick your my-words.json (v3).</div>';$('gStart').hidden=true;return}
@@ -254,9 +286,8 @@ function distractors(c){const all=cards(),idx=all.indexOf(c),want=sylls(c.sent.b
   const ok=w=>w!==c&&!/\.\.\.|…|\+|\//.test(w.vi)&&!bad.has(plain(answers(w)[0]||''))&&answers(w)[0];
   const near=all.slice(Math.max(0,idx-60),idx+60).filter(ok),pool=[...near.filter(w=>sylls(answers(w)[0])===want),...near,...all.filter(w=>ok(w)&&sylls(answers(w)[0])===want)];
   const out=[];for(const w of pool.sort(()=>Math.random()-.5)){const a=answers(w)[0];if(!out.some(x=>plain(x)===plain(a)))out.push(a);if(out.length===2)break}return out}
-function revealHTML(c,ok){const s=c.sent,hl=esc(s.vi).replace(esc(s.blank),'<b class="hl">'+esc(s.blank)+'</b>');return `${hl} <button class="say" data-say="${esc(s.vi)}">🔊</button><br><small>${esc(s.en||c.en)}</small>`}
-function finishQ(box,g,item){record(cur(),g,item);sess.done=true;const b=$(box);b.classList.remove('pop','wig');void b.offsetWidth;b.classList.add(g===2?'pop':'wig');if(g===2)confetti(30);$('qNext').hidden=false;setTimeout(()=>$('qNext').scrollIntoView({block:'center',behavior:SAFE?'auto':'smooth'}),60);
-  document.querySelectorAll('#'+box+' [data-say]').forEach(x=>x.onclick=()=>speak(x.dataset.say))}
+function revealHTML(c,ok){const s=c.sent,hl=esc(s.vi).replace(esc(s.blank),'<b class="hl">'+esc(s.blank)+'</b>');return `${hl} <button type="button" class="say" data-say="${esc(s.vi)}" aria-label="Listen">🔊</button><br><small>${esc(s.en||c.en)}</small>`}
+function finishQ(box,g,item){record(cur(),g,item);sess.done=true;const b=$(box);b.classList.remove('pop','wig');void b.offsetWidth;b.classList.add(g===2?'pop':'wig');if(g===2)confetti(30);$('qNext').hidden=false;setTimeout(()=>$('qNext').scrollIntoView({block:'center',behavior:SAFE?'auto':'smooth'}),60)}
 function showPick(c){const s=c.sent;$('pSent').innerHTML=esc(s.vi).replace(esc(s.blank),'<span class="gap">&nbsp;?&nbsp;</span>');$('pRev').hidden=true;
   const opts=[s.blank,...distractors(c)].sort(()=>Math.random()-.5);
   $('pOpts').innerHTML=opts.map(o=>`<button data-o="${esc(o)}">${esc(o)}</button>`).join('');
@@ -267,7 +298,7 @@ function showType(c){sess.hint=false;$('tEn').textContent=c.en;$('tIn').value=''
 function typeResult(kind){const c=cur(),r=$('tRev'),ans=answers(c);$('tIn').disabled=true;$('tCheck').hidden=true;$('tHint').disabled=$('tShow').disabled=true;
   const g=kind==='ok'?(sess.hint?1:2):(kind==='close'||kind==='shown')?1:0;
   const msg={ok:sess.hint?'👍 Đúng rồi (with a hint)':'🎉 Chính xác!',close:'🤏 Gần đúng! Check the spelling:',no:'💭 The answer is:',shown:'👀 Answer shown — retry tomorrow (progress kept):'}[kind];
-  r.className='reveal '+(kind==='ok'?'ok':kind==='close'?'close':'no');r.innerHTML=`${msg}<br><b class="hl">${esc(c.vi)}</b> <button class="say" data-say="${esc(ans[0]||c.vi)}">🔊</button>`+(c.sent?`<br><small>${esc(c.sent.vi)}</small>`:'');r.hidden=false;finishQ('typeBox',g)}
+  r.className='reveal '+(kind==='ok'?'ok':kind==='close'?'close':'no');r.innerHTML=`${msg}<br><b class="hl">${esc(c.vi)}</b> <button type="button" class="say" data-say="${esc(ans[0]||c.vi)}" aria-label="Listen">🔊</button>`+(c.sent?`<br><small>${esc(c.sent.vi)}</small>`:'');r.hidden=false;finishQ('typeBox',g)}
 function checkType(){if(sess.done)return;const v=plain($('tIn').value);if(!v)return toast('Type your answer ✏️');const ans=answers(cur()).map(plain);
   if(ans.includes(v))return typeResult('ok');const d=Math.min(...ans.map(a=>lev(v,a)));const tol=Math.max(...ans.map(a=>a.length))>6?2:1;typeResult(d<=tol?'close':'no')}
 function init(){if(inited)return renderHome();inited=true;show('home');
@@ -281,15 +312,18 @@ function init(){if(inited)return renderHome();inited=true;show('home');
   $('mixSel').onchange=e=>{S.mix=e.target.value;save()};
   document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
   $('startBtn').onclick=()=>{if(S.g)S.g.showMore=0;sess=null;show('study')};$('quitBtn').onclick=()=>{sess=null;show('home')};
-  $('card').onclick=e=>{if(e.target.closest('.say,.editbtn'))return;$('card').classList.toggle('flip')};
+  $('card').onclick=e=>{const raw=e.target&&(e.target.nodeType===1?e.target:e.target.parentElement);if(raw&&raw.closest('.say,.editbtn'))return;$('card').classList.toggle('flip')};
+  // Capture the tap before the card’s click handler can flip the face out from under the speaker.
+  let sayPtr=null;const onSay=e=>{const raw=e.target&&(e.target.nodeType===1?e.target:e.target.parentElement);const btn=raw&&raw.closest&&raw.closest('.say');if(!btn)return;if(!(e.type==='click'&&sayPtr===btn)){sayPtr=e.type==='pointerup'?btn:null;speak(btn.dataset.say||'')}else sayPtr=null;e.stopPropagation();if(e.cancelable)e.preventDefault()};
+  document.addEventListener('pointerup',onSay,true);document.addEventListener('click',onSay,true);
   $('editCancel').onclick=closeEdit;$('editSave').onclick=saveEdit;$('evi').addEventListener('input',syncEditVi);
   $('esvi').addEventListener('input',()=>{if(editing)editing.sync=false});$('esblank').addEventListener('input',()=>{if(editing)editing.sync=false});
   $('editCard').onclick=e=>{e.stopPropagation();e.preventDefault();const c=cur();if(c&&c.vi&&S.cards[cardKey(c)])openEdit(cardKey(c))};
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('editSheet').hidden)closeEdit()});
-  $('say1').onclick=$('say2').onclick=()=>cur()&&speak(cur().vi);
   document.querySelectorAll('.grade button[data-g]').forEach(b=>b.onclick=()=>answer(+b.dataset.g));
-  let sx,sy;const cd=$('card');cd.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
-  cd.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy))answer(dx>0?2:0);});
+  let sx=null,sy=null;const cd=$('card');
+  cd.addEventListener('touchstart',e=>{const raw=e.target&&(e.target.nodeType===1?e.target:e.target.parentElement);if(raw&&raw.closest('.say,.editbtn')){sx=null;return}sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+  cd.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;sx=null;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy))answer(dx>0?2:0)});
   document.querySelectorAll('#wtabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.s;shown=60;renderWords()});
   $('q').oninput=()=>{shown=60;renderWords()};$('more').onclick=()=>{shown+=100;renderWords()};
   $('addBtn').onclick=()=>{const vi=$('nvi').value.trim(),en=$('nen').value.trim();if(!vi||!en)return toast('Need word + meaning');const id='u'+Date.now().toString(36);
@@ -299,7 +333,7 @@ function init(){if(inited)return renderHome();inited=true;show('home');
   $('expBtn').onclick=()=>{const b=new Blob([JSON.stringify(S)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='tuvung-backup-'+today()+'.json';a.click()};
   $('impBtn').onclick=()=>$('impFile').click();
   $('impFile').onchange=e=>e.target.files[0]&&handleFile(e.target.files[0],false);
-  $('impBtn').textContent=Object.keys(S.cards).length?'🔄 Update words (keeps your progress)':'📥 Import word list / backup';$('ver').textContent='Offline-ready · v13 · '+cards().length+' words';
+  $('impBtn').textContent=Object.keys(S.cards).length?'🔄 Update words (keeps your progress)':'📥 Import word list / backup';$('ver').textContent='Offline-ready · v14 · '+cards().length+' words';
   renderHome();
 }
 function welcome(){document.body.classList.add('welcome');$('v-welcome').classList.add('on')}
@@ -322,4 +356,4 @@ function boot(){try{
   S?init():welcome()}catch(e){console.error(e);recovery(e)}}
 load().then(boot,e=>{console.error(e);recovery(e)});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
-window.__app={flashDir,get sess(){return sess},showCard,startSession,gramQueue,mergeGrammar,checkStreak,level,renderHome,saveNow,mergeWords,pickType,plain,lev,buildQueue,grade,get S(){return S},isDue,dueInDays,endOfDay,PRAC_IV,LEARNED_IV0};
+window.__app={flashDir,get sess(){return sess},showCard,startSession,gramQueue,mergeGrammar,checkStreak,level,renderHome,saveNow,mergeWords,pickType,plain,lev,buildQueue,grade,speak,get S(){return S},isDue,dueInDays,endOfDay,PRAC_IV,LEARNED_IV0};
