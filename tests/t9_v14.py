@@ -275,7 +275,7 @@ with sync_playwright() as p:
  chk('voiceschanged is hooked up',pg.evaluate('typeof speechSynthesis.onvoiceschanged==="function"'))
  ctx.close();b.close()
 js=(BASE/'app.js').read_text();html=(BASE/'index.html').read_text();sw=(BASE/'sw.js').read_text();manifest=(BASE/'manifest.webmanifest').read_text()
-chk('version label and cache are v15','Offline-ready · v15' in js and 'tuvung-v15' in sw and 'app.js?v=15' in html and 'app.js?v=15' in sw and 'tuvung-v14' not in sw and 'tuvung-v14' not in html)
+chk('version label and cache are v16','Offline-ready · v16' in js and 'tuvung-v16' in sw and 'app.js?v=16' in html and 'app.js?v=16' in sw and 'tuvung-v15' not in sw and 'tuvung-v15' not in html)
 chk('service worker lets cross-origin audio through',"if(u.origin!==location.origin)return" in sw and sw.find('respondWith')>sw.find('u.origin!==location.origin') and "x!=='tuvung-audio'" in sw)
 chk('voice hint is in the app','iOS Settings > Accessibility > Spoken Content > Voices > Vietnamese' in js)
 chk('storage key unchanged','tuvung-state-v1' in js)
