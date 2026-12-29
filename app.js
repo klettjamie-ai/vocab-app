@@ -1,7 +1,8 @@
 'use strict';
 const KEY='tuvung-state-v1',MIN=60e3,DAY=864e5;
 const PRAC_IV=[10*MIN,1*DAY,2*DAY,4*DAY]; // legacy interval table; full-credit stages use calendar days
-const LEARNED_IV0=14*DAY,LEARNED_MAX=120*DAY; // learned: long, doubling
+const LEARNED_IV0=30*DAY,LEARNED_GROW=3,LEARNED_MAX=180*DAY; // learned: ~1 month, then ×3, cap ~6 months
+const learnedDays=lv=>Math.min(LEARNED_MAX,LEARNED_IV0*LEARNED_GROW**(lv||0))/DAY;
 // Calendar-day scheduling; old millisecond due values stay untouched on load.
 const endOfDay=now=>{const d=new Date(now);d.setHours(23,59,59,999);return +d};
 const dueInDays=(now,n)=>{const d=new Date(now);d.setHours(0,0,0,0);d.setDate(d.getDate()+n);return +d};
@@ -44,7 +45,7 @@ function mergeWords(words){const now=Date.now();if(!S)S=blank();const byKey={};f
   words.forEach(w=>{const id=S.cards[w.id]?w.id:byKey[nkey(w.vi)];
     // A renamed word still matches by id. Don't pull the file's old sentence back over the edit, or fill-in-the-blank would look for the previous spelling.
     if(id){const c=S.cards[id];let ch=false;if(nkey(c.vi)===nkey(w.vi)&&w.sent&&JSON.stringify(c.sent)!==JSON.stringify(w.sent)){c.sent=w.sent;ch=true}if(!c.ex&&w.ex){c.ex=w.ex;ch=true}if(ch)updated++;return}
-    added++;S.cards[w.id]={id:w.id,vi:w.vi,en:w.en,ex:w.ex,s:w.s,lv:w.s==='practiced'?1:0,due:w.s==='learned'?dueInDays(now,14):now,seen:0,ok:0,miss:0};if(w.sent)S.cards[w.id].sent=w.sent;byKey[nkey(w.vi)]=w.id});
+    added++;S.cards[w.id]={id:w.id,vi:w.vi,en:w.en,ex:w.ex,s:w.s,lv:w.s==='practiced'?1:0,due:w.s==='learned'?dueInDays(now,learnedDays(0)):now,seen:0,ok:0,miss:0};if(w.sent)S.cards[w.id].sent=w.sent;byKey[nkey(w.vi)]=w.id});
   saveNow();return {added,updated}}
 function importText(text,name){const r=parseWords(text,name);
   if(r.progress){if(!valid(r.progress))throw new Error('bad backup');S=r.progress;saveNow();return 'progress'}
@@ -66,11 +67,11 @@ function grade(c,g,now=Date.now()){
   else if(g===1){c.due=dueInDays(now,1)} // Hint / Kinda: same section and stage, retry tomorrow
   else{c.ok++;
     if(c.s==='learn'){c.s='practiced';c.lv=1;c.due=dueInDays(now,1)}
-    else if(c.s==='practiced'){if(c.lv>=3){c.s='learned';c.lv=0;c.due=dueInDays(now,14)}else{c.lv++;c.due=dueInDays(now,PRAC_IV[c.lv]/DAY)}}
-    else{c.lv++;c.due=dueInDays(now,Math.min(LEARNED_MAX,LEARNED_IV0*2**c.lv)/DAY)}}
+    else if(c.s==='practiced'){if(c.lv>=3){c.s='learned';c.lv=0;c.due=dueInDays(now,learnedDays(0))}else{c.lv++;c.due=dueInDays(now,PRAC_IV[c.lv]/DAY)}}
+    else{c.lv++;c.due=dueInDays(now,learnedDays(c.lv))}}
   c.last=now;
 }
-function move(id,s){const c=S.cards[id];c.s=s;c.lv=s==='practiced'?1:0;c.due=s==='learned'?dueInDays(Date.now(),14):dueInDays(Date.now(),0);save()}
+function move(id,s){const c=S.cards[id];c.s=s;c.lv=s==='practiced'?1:0;c.due=s==='learned'?dueInDays(Date.now(),learnedDays(0)):dueInDays(Date.now(),0);save()}
 // UI
 function show(v){document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   if(v==='home')renderHome();if(v==='words')renderWords();if(v==='gram')renderGram();if(v==='study'&&!sess)startSession()}
@@ -327,7 +328,7 @@ function renderGram(){const el=$('gList');if(!hasGram()){$('gSum').innerHTML='';
   el.innerHTML=S.gdata.groups.map(g=>{const ps=Object.values(S.gdata.points).filter(p=>p.group===g.n),c={learn:0,practiced:0,learned:0};ps.forEach(p=>c[(S.gram[p.id]||{}).s||'learn']++);
     const bar=['learned','practiced','learn'].map(k=>`<i class="${k}" style="width:${c[k]/ps.length*100}%"></i>`).join('');
     return `<details class="ggrp"><summary>${g.n}. ${esc(g.title)} <span class="muted">· ${c.learned}/${ps.length} learned</span><div class="gbar">${bar}</div></summary>`+ps.map(p=>`<div class="gpt"><div><b>${esc(p.pattern)}</b><small>${esc(p.explain)}</small></div><select data-g="${p.id}">${Object.keys(GS).map(k=>`<option value="${k}"${(S.gram[p.id]||{}).s===k?' selected':''}>${GS[k]}</option>`).join('')}</select></div>`).join('')+'</details>'}).join('');
-  el.querySelectorAll('select').forEach(s=>s.onchange=()=>{const st=S.gram[s.dataset.g];st.s=s.value;st.lv=s.value==='practiced'?1:0;st.due=s.value==='learned'?dueInDays(Date.now(),14):dueInDays(Date.now(),0);save();toast('Moved ✓');renderGram()})}
+  el.querySelectorAll('select').forEach(s=>s.onchange=()=>{const st=S.gram[s.dataset.g];st.s=s.value;st.lv=s.value==='practiced'?1:0;st.due=s.value==='learned'?dueInDays(Date.now(),learnedDays(0)):dueInDays(Date.now(),0);save();toast('Moved ✓');renderGram()})}
 // ---- new card types
 const plain=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').toLowerCase().replace(/\(.*?\)/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 function lev(a,b){const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const q=[i];for(let j=1;j<=n;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[n]}
@@ -385,7 +386,7 @@ function init(){if(inited)return renderHome();inited=true;show('home');
   $('impBtn').onclick=()=>$('impFile').click();
   $('impFile').onchange=e=>e.target.files[0]&&handleFile(e.target.files[0],false);
   $('testSnd').onclick=()=>speak('xin chào');
-  $('impBtn').textContent=Object.keys(S.cards).length?'🔄 Update words (keeps your progress)':'📥 Import word list / backup';$('ver').textContent='Offline-ready · v15 · '+cards().length+' words';
+  $('impBtn').textContent=Object.keys(S.cards).length?'🔄 Update words (keeps your progress)':'📥 Import word list / backup';$('ver').textContent='Offline-ready · v16 · '+cards().length+' words';
   renderHome();
 }
 function welcome(){document.body.classList.add('welcome');$('v-welcome').classList.add('on')}
@@ -408,4 +409,4 @@ function boot(){try{
   S?init():welcome()}catch(e){console.error(e);recovery(e)}}
 load().then(boot,e=>{console.error(e);recovery(e)});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
-window.__app={flashDir,get sess(){return sess},showCard,startSession,gramQueue,mergeGrammar,checkStreak,level,renderHome,saveNow,mergeWords,pickType,plain,lev,buildQueue,grade,speak,get S(){return S},isDue,dueInDays,endOfDay,PRAC_IV,LEARNED_IV0};
+window.__app={flashDir,get sess(){return sess},showCard,startSession,gramQueue,mergeGrammar,checkStreak,level,renderHome,saveNow,mergeWords,pickType,plain,lev,buildQueue,grade,speak,get S(){return S},isDue,dueInDays,endOfDay,PRAC_IV,LEARNED_IV0,LEARNED_MAX,learnedDays};
